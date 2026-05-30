@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Yes/No 神託 — アプリ工場 #156</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: -apple-system, "Hiragino Sans", "Yu Gothic", sans-serif; }
+  .gem {
+    width: 120px; height: 120px;
+    display: inline-block;
+    background: conic-gradient(from 0deg, #f472b6, #a78bfa, #60a5fa, #34d399, #fbbf24, #f472b6);
+    clip-path: polygon(50% 0%, 100% 38%, 82% 100%, 18% 100%, 0% 38%);
+    transition: transform 1.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    filter: drop-shadow(0 10px 20px rgba(168,85,247,0.5));
+  }
+  .gem.rolling { transform: rotate(720deg) scale(1.2); }
+  .fade-in { animation: fadeIn 0.6s ease-out; }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+</style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-indigo-900 via-purple-800 to-pink-700 text-white">
+
+<header class="text-center py-10 px-4">
+  <h1 class="text-4xl md:text-5xl font-bold mb-3 drop-shadow-lg">🔮 Yes/No 神託</h1>
+  <p class="text-purple-100 text-lg">あなたの問いに、宝石が答える</p>
+</header>
+
+<main class="max-w-2xl mx-auto px-4 pb-16">
+  <section class="bg-white/10 backdrop-blur-md rounded-2xl shadow-2xl p-6 md:p-8 border border-white/20">
+    <label for="question" class="block text-sm font-semibold mb-2 text-purple-100">あなたの問い</label>
+    <textarea id="question" rows="3" aria-label="質問を入力" placeholder="例: 明日告白すべき？"
+      class="w-full px-4 py-3 rounded-lg bg-white/20 border border-white/30 text-white placeholder-purple-200 focus:outline-none focus:ring-2 focus:ring-pink-400"></textarea>
+
+    <button id="askBtn" aria-label="神託を求める"
+      class="mt-4 w-full bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-600 hover:to-purple-600 text-white font-bold py-4 rounded-xl shadow-lg text-lg transition transform hover:scale-105">
+      ✨ 神託を求める ✨
+    </button>
+
+    <div id="result" class="mt-8 text-center min-h-[200px] flex flex-col items-center justify-center">
+      <div id="gem" class="gem" aria-hidden="true"></div>
+      <p id="verdict" class="text-3xl font-bold mt-6 min-h-[2.5rem]"></p>
+      <p id="reason" class="text-purple-100 mt-2 italic min-h-[1.5rem]"></p>
+    </div>
+  </section>
+
+  <section class="mt-8 bg-white/10 backdrop-blur-md rounded-2xl shadow-xl p-6 border border-white/20">
+    <div class="flex justify-between items-center mb-3">
+      <h2 class="text-xl font-bold">📜 神託履歴（最新10件）</h2>
+      <button id="clearBtn" aria-label="履歴をクリア" class="text-sm text-purple-200 hover:text-white underline">クリア</button>
+    </div>
+    <ul id="history" class="space-y-2 text-sm"></ul>
+  </section>
+</main>
+
+<footer class="text-center text-purple-200 text-sm pb-6">© アプリ工場 #156 — localStorage 完結</footer>
+
+<script>
+  const STORAGE_KEY = 'app-factory-yes-no-oracle-v1';
+  const verdicts = [
+    { text: 'もちろんYES🌟', color: 'text-yellow-300' },
+    { text: 'たぶんYES✨',  color: 'text-green-300' },
+    { text: '微妙🤔',        color: 'text-gray-200' },
+    { text: 'たぶんNO🌪',    color: 'text-orange-300' },
+    { text: '絶対NO⛔',      color: 'text-red-400' },
+  ];
+  const reasons = [
+    '星の配列がそう言っている','水星が逆行中だから','満月が背中を押している','西の風が吉と告げる','黒猫が右から横切った',
+    '占い師の猫が頷いた','今日のラッキーカラーが応援している','古代の予言書にそう書いてあった','北極星が瞬いた回数を数えた結果',
+    '茶柱が立ったのを見た','虹が二重にかかっていた','カラスが3回鳴いた','風鈴が静かだから','潮目が変わった証',
+    '七福神が微笑んだ','龍脈が流れている方角','陰陽のバランスがそう示す','宇宙のエネルギーが収束した','タロットの愚者が出た',
+    '水晶球が曇っている','ホロスコープがそう示唆','ルーン文字が読めた','八卦の組み合わせが吉','風水的に北東が開けている',
+    'カバラ数秘術で計算した','エンジェルナンバー1111が出た','チャクラが整っている','オーラが金色だから','前世の記憶がそう告げる',
+    'パワーストーンが温かい','満潮の時間と一致','干支の相性がいい','今日の運勢欄にそう書いてあった','コーヒー占いの形がそう','おみくじが大吉だった',
+    '心の声がそう囁いた','直感がきらめいた','胸騒ぎがする','静かな確信がある','ふと閃いた','深呼吸したら見えた',
+    '猫がしっぽを2回振った','犬が同意するように吠えた','風が背中を押した','雲の形が矢印だった','蝶々が舞い降りた',
+    '鯉が跳ねた','梟が見つめてきた','虹色のオーラを感じた','時計が同じ数字を示していた','偶然がそれを語っている'
+  ];
+
+  let history = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  const $q = document.getElementById('question');
+  const $btn = document.getElementById('askBtn');
+  const $clr = document.getElementById('clearBtn');
+  const $gem = document.getElementById('gem');
+  const $verdict = document.getElementById('verdict');
+  const $reason = document.getElementById('reason');
+  const $hist = document.getElementById('history');
+
+  function rand(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+  function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(0,10))); }
+
+  function renderHistory(){
+    if (!history.length){ $hist.innerHTML = '<li class="text-purple-200">まだ神託がありません</li>'; return; }
+    $hist.innerHTML = history.slice(0,10).map(h =>
+      `<li class="bg-white/10 rounded p-2"><div class="font-semibold">${escapeHtml(h.q || '(無題)')}</div>
+       <div class="text-xs mt-1">${escapeHtml(h.v)} — <span class="italic">${escapeHtml(h.r)}</span></div></li>`
+    ).join('');
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function ask(){
+    const q = $q.value.trim();
+    $gem.classList.remove('rolling');
+    void $gem.offsetWidth;
+    $gem.classList.add('rolling');
+    $verdict.textContent = '...';
+    $verdict.className = 'text-3xl font-bold mt-6 min-h-[2.5rem]';
+    $reason.textContent = '';
+    setTimeout(() => {
+      const v = rand(verdicts);
+      const r = rand(reasons);
+      $verdict.textContent = v.text;
+      $verdict.className = 'text-3xl font-bold mt-6 min-h-[2.5rem] fade-in ' + v.color;
+      $reason.textContent = '— ' + r;
+      $reason.classList.add('fade-in');
+      history.unshift({ q, v: v.text, r, t: Date.now() });
+      history = history.slice(0,10);
+      save();
+      renderHistory();
+    }, 1200);
+  }
+
+  $btn.addEventListener('click', ask);
+  $q.addEventListener('keydown', e => { if (e.ctrlKey && e.key === 'Enter') ask(); });
+  $clr.addEventListener('click', () => {
+    if (confirm('履歴をすべて削除しますか？')) { history = []; save(); renderHistory(); }
+  });
+  renderHistory();
+</script>
+</body>
+</html>
